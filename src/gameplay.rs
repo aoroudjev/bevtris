@@ -23,8 +23,7 @@ impl Plugin for GameplayPlugin {
             (
                 handle_input,
                 tick_gravity,
-            )
-                .run_if(in_state(GameState::Playing)),
+            ).run_if(in_state(GameState::Playing)),
         );
     }
 }
@@ -93,7 +92,7 @@ fn clear_lines(board: &mut BoardState) -> usize {
 fn handle_input(
     keys: Res<ButtonInput<KeyCode>>,
     mut piece: ResMut<ActivePiece>,
-    board: Res<BoardState>,
+    mut board: ResMut<BoardState>,
 ) {
     if keys.just_pressed(KeyCode::ArrowLeft) {
         let moved = IVec2::new(piece.pos.x - 1, piece.pos.y);
@@ -125,6 +124,17 @@ fn handle_input(
         if is_valid_position(cells, &board) {
             piece.pos = moved;
         }
+    }
+
+    if keys.just_pressed(KeyCode::Space) {
+        let mut moved = IVec2::new(piece.pos.x, piece.pos.y - 1);
+        let mut cells = piece.kind.cells(piece.rotation).map(|(dx, dy)| (moved.x + dx, moved.y + dy));
+        while is_valid_position(cells, &board) {
+            piece.pos = moved;
+            moved = IVec2::new(piece.pos.x, piece.pos.y - 1);
+            cells = piece.kind.cells(piece.rotation).map(|(dx, dy)| (moved.x + dx, moved.y + dy));
+        }
+        lock_piece(&piece, &mut board);
     }
 }
 

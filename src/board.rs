@@ -39,7 +39,7 @@ impl BoardLayout {
         Vec3::new(
             self.origin.x + (cell_x as f32 + 0.5) * self.cell_size,
             self.origin.y + (cell_y as f32 + 0.5) * self.cell_size,
-            0.0,
+            1.0,
         )
     }
 }
@@ -76,12 +76,12 @@ impl Plugin for BoardPlugin {
         app.add_systems(
             Update,
             (
-                // clear_stale_cell_labels,
+                clear_stale_cell_labels,
                 update_board_layout_from_window,
-                draw_board_grid,
-                // spawn_cell_index_labels,
                 draw_locked_blocks,
                 draw_active_piece,
+                draw_board_grid,
+                spawn_cell_index_labels,
             ),
         );
     }
@@ -213,21 +213,27 @@ fn clear_stale_cell_labels(mut commands: Commands, query: Query<Entity, With<Cel
 fn draw_locked_blocks(
     mut board: ResMut<BoardState>,
     layout: Res<BoardLayout>,
-    mut query: Query<(&LockedBlock, &mut Transform, &mut Visibility)>,
+    mut materials: ResMut<Assets<ColorMaterial>>,
+    mut query: Query<(&LockedBlock, &mut Transform, &mut Visibility, &MeshMaterial2d<ColorMaterial>)>,
 ) {
-    for (block, mut transform, mut visibility) in query.iter_mut() {
-        match board.cells[block.y][block.x] {
-            Some(_color) => {
-                transform.translation = layout.cell_center_world(block.x, block.y);
-                transform.scale = Vec3::splat(layout.cell_size);
-                *visibility = Visibility::Visible;
-            }
-            None => {
-                *visibility = Visibility::Hidden;
+    if board.dirty {
+        for (block, mut transform, mut visibility, mat_handle) in query.iter_mut() {
+            match board.cells[block.y][block.x] {
+                Some(color) => {
+                    transform.translation = layout.cell_center_world(block.x, block.y);
+                    transform.scale = Vec3::splat(layout.cell_size);
+                    *visibility = Visibility::Visible;
+                    if let Some(mat) = materials.get_mut(&mat_handle.0) {
+                        mat.color = color;
+                    }
+                }
+                None => {
+                    *visibility = Visibility::Hidden;
+                }
             }
         }
+        board.dirty = false;
     }
-    board.dirty = false;
 }
 
 fn draw_active_piece(
